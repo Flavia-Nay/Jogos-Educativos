@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Semáforo Digital — Jogo da EJA</title>
+<style>
+:root{--green:#16834a;--yellow:#f2bd27;--red:#d94141;--ink:#1e293b;--muted:#64748b;--paper:#f4f7fb;--card:#fff;--line:#dbe3ee}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:Arial,Helvetica,sans-serif;line-height:1.5}
+header{background:linear-gradient(135deg,#153e75,#176b87);color:white;padding:28px 18px;text-align:center}
+header h1{margin:0 0 8px;font-size:clamp(1.8rem,4vw,2.6rem)}
+header p{margin:0 auto;max-width:760px}
+main{max-width:1000px;margin:22px auto;padding:0 15px 35px}
+.panel,.game-card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 5px 18px #1e293b0b;margin-bottom:18px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px;text-align:center}
+.stat strong{display:block;font-size:1.55rem}
+.stat span{font-size:.9rem;color:var(--muted)}
+.topline{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.pill{background:#e8eef7;color:#23436a;padding:5px 10px;border-radius:99px;font-weight:700;font-size:.85rem}
+.progress{height:9px;background:#e7edf5;border-radius:99px;overflow:hidden;margin:14px 0 20px}
+.progress div{height:100%;width:0;background:#176b87;transition:width .25s}
+.scenario{font-size:clamp(1.15rem,2.5vw,1.45rem);font-weight:700;margin:12px 0 8px}
+.instruction{color:var(--muted);margin-top:0}
+.traffic{display:flex;gap:12px;margin:18px 0}
+.light{flex:1;border:2px solid transparent;border-radius:13px;padding:13px 8px;text-align:center;font-weight:800;cursor:pointer;background:#f8fafc;color:var(--ink);transition:transform .15s,border-color .15s}
+.light:hover{transform:translateY(-2px)}
+.light .dot{display:block;width:25px;height:25px;border-radius:50%;margin:0 auto 7px;border:2px solid #ffffff;box-shadow:0 0 0 1px #0000001c}
+.light[data-answer="green"] .dot{background:var(--green)}
+.light[data-answer="yellow"] .dot{background:var(--yellow)}
+.light[data-answer="red"] .dot{background:var(--red)}
+.light[aria-pressed="true"]{border-color:#153e75;box-shadow:0 0 0 2px #153e7520}
+button{font:inherit}
+.primary,.secondary,.small-btn{border:0;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer}
+.primary{background:#153e75;color:white}
+.primary:disabled{opacity:.45;cursor:not-allowed}
+.secondary{background:#e8eef7;color:#153e75}
+.small-btn{background:#f1f5f9;color:#334155;padding:8px 11px}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.feedback{border-radius:12px;padding:14px;margin:16px 0 0;display:none}
+.feedback.show{display:block}
+.feedback.correct{background:#e7f7ee;border:1px solid #a9dfbf;color:#14532d}
+.feedback.wrong{background:#fff4dc;border:1px solid #f4d58a;color:#754b00}
+.feedback h3{margin:0 0 5px;font-size:1.05rem}
+.feedback p{margin:0}
+.explanation{font-size:.95rem;margin-top:7px}
+.hidden{display:none!important}
+.setup-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+label{display:block;font-weight:700;margin-bottom:6px}
+select,input[type="text"],input[type="number"],textarea{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;background:white}textarea{min-height:120px;resize:vertical}.team-score-row{display:grid;grid-template-columns:minmax(120px,1fr) 110px auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.team-score-row:last-child{border-bottom:0}.team-score-row label{margin:0}.admin-note{background:#eef6ff;border:1px solid #c8def6;color:#23436a;border-radius:12px;padding:12px;margin:12px 0}.score-input{max-width:120px}.team-score-row button{white-space:nowrap}@media(max-width:600px){.team-score-row{grid-template-columns:1fr 95px}.team-score-row button{grid-column:1/-1}.team-score-row .score-name{grid-column:1/-1}}
+.hint{font-size:.9rem;color:var(--muted)}
+.rules{padding-left:20px}
+.rules li{margin:7px 0}
+.results{text-align:center}
+.results .big{font-size:2.3rem;font-weight:800}
+footer{text-align:center;color:var(--muted);font-size:.85rem;padding:0 15px 25px}
+@media(max-width:600px){.stats{grid-template-columns:repeat(3,1fr)}.stat{padding:10px 5px}.stat strong{font-size:1.25rem}.traffic{flex-direction:column}.light{display:flex;align-items:center;gap:10px;text-align:left;padding:11px}.light .dot{margin:0 0 0 4px;flex-shrink:0}.setup-grid{grid-template-columns:1fr}.panel,.game-card{padding:16px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🚦 Semáforo Digital</h1>
+  <p>Aprenda a tomar decisões mais seguras na internet! Leia cada situação e escolha a cor que representa sua atitude.</p>
+</header>
+<main>
+  <section class="panel" id="setup">
+    <h2>🎮 Preparar a partida</h2>
+    <p>Você será o administrador do jogo: cadastre todas as equipes. Em cada situação, registre a resposta de todas as equipes; o sistema corrige e soma os pontos automaticamente.</p>
+    <div class="setup-grid">
+      <div><label for="roundCount">Número de situações na partida</label><select id="roundCount"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></div>
+      <div><label for="teamNames">Nome das equipes (uma por linha)</label><textarea id="teamNames" placeholder="Equipe Conectados&#10;Equipe Guardiões&#10;Equipe Digital"></textarea></div>
+    </div>
+    <p class="hint">🟢 Verde = atitude segura; 🟡 Amarelo = pare e verifique; 🔴 Vermelho = risco, não prossiga. Cada equipe recebe 10 pontos por resposta correta em cada situação. Respostas incorretas valem 0 ponto. O placar é atualizado automaticamente.</p>
+    <button class="primary" id="startBtn">Cadastrar equipes e começar</button>
+  </section>
+  <section id="game" class="hidden">
+    <div class="stats">
+      <div class="stat"><strong id="roundStat">1/10</strong><span>Rodada</span></div>
+      <div class="stat"><strong id="scoreStat">0</strong><span>Pontos da equipe</span></div>
+      <div class="stat"><strong id="correctStat">0</strong><span>Situações respondidas</span></div>
+    </div>
+    <div class="game-card">
+      <div class="topline"><span class="pill" id="turnLabel">Equipe 1</span><span class="pill" id="categoryLabel">Segurança digital</span></div>
+      <div class="progress"><div id="progressBar"></div></div>
+      <p class="hint">Leia a situação com a turma e registre a resposta de <strong>cada equipe</strong>. Só depois de preencher todas as equipes, confirme para o sistema corrigir e pontuar automaticamente.</p>
+      <div class="scenario" id="scenarioText"></div>
+      <p class="instruction" id="promptText">Qual cor cada equipe escolhe para essa situação?</p>
+      <div id="teamAnswerForms"></div>
+      <div class="actions"><button class="primary" id="checkBtn" disabled>Corrigir respostas de todas as equipes</button><button class="secondary" id="nextBtn" disabled>Próxima situação</button></div>
+      <div class="feedback" id="feedback" aria-live="polite"></div>
+    </div>
+    <div class="panel">
+      <div class="topline"><h2 style="margin:0">🏆 Placar atualizado automaticamente</h2><span class="pill">10 pontos por acerto</span></div>
+      <p class="admin-note">Em cada situação, registre uma resposta para todas as equipes. O sistema corrige cada resposta individualmente e atualiza a pontuação.</p>
+      <div id="scoreboard"></div>
+    </div>
+  </section>
+
+  <section class="panel results hidden" id="results">
+    <h2>🎉 Partida concluída!</h2>
+    <p>Confira o resultado e converse com a turma sobre como aplicar essas atitudes no dia a dia.</p>
+    <div class="big" id="finalScore"></div>
+    <div id="winnerText"></div>
+    <div id="finalBoard"></div>
+    <div class="actions" style="justify-content:center;margin-top:18px"><button class="primary" id="restartBtn">Jogar novamente</button><button class="secondary" id="printBtn">Imprimir resultado</button></div>
+  </section>
+
+  <section class="panel">
+    <h2>📘 Guia rápido do professor</h2>
+    <ul class="rules">
+      <li><strong>Verde:</strong> atitude segura e recomendada.</li>
+      <li><strong>Amarelo:</strong> situação que exige atenção e verificação antes de agir.</li>
+      <li><strong>Vermelho:</strong> risco evidente; não clique, não compartilhe e não forneça dados.</li>
+      <li>Após cada resposta, peça à equipe que explique o motivo. Valorize o diálogo e as experiências dos estudantes.</li>
+      <li>As situações são fictícias. Nunca peça aos alunos que revelem senhas ou dados pessoais reais.</li>
+    </ul>
+  </section>
+</main>
+<footer>Atividade educativa para a Educação de Jovens e Adultos (EJA) • Segurança e cidadania digital</footer>
+<script>
+const scenarios = [
+{category:"Links e mensagens",text:"Você recebe uma mensagem inesperada dizendo que ganhou um prêmio e precisa clicar em um link para receber o dinheiro.",answer:"red",why:"Prêmios inesperados e links desconhecidos podem ser golpes. Não clique; procure o canal oficial da empresa por conta própria."},
+{category:"Senhas",text:"Você cria uma senha longa, exclusiva para cada conta e ativa a verificação em duas etapas quando disponível.",answer:"green",why:"Senhas exclusivas e longas, junto com a verificação em duas etapas, ajudam a proteger as contas."},
+{category:"Pix e dinheiro",text:"Uma pessoa conhecida manda mensagem pedindo um Pix urgente para um número novo. Você confirma por ligação ou outro canal confiável antes de transferir.",answer:"green",why:"Confirmar o pedido por um canal independente ajuda a evitar golpes de falsa identidade."},
+{category:"Privacidade",text:"Um desconhecido em um jogo on-line pede seu endereço e o nome da escola onde você estuda.",answer:"red",why:"Não compartilhe endereço, escola, documentos ou outras informações pessoais com desconhecidos."},
+{category:"Notícias",text:"Você encontra uma notícia alarmante, mas não sabe de onde veio. Antes de compartilhar, verifica a data e procura outras fontes confiáveis.",answer:"green",why:"Verificar autoria, data e outras fontes ajuda a evitar a disseminação de desinformação."},
+{category:"Wi-Fi público",text:"Você está conectado a uma rede Wi-Fi pública e precisa acessar sua conta bancária. Não sabe se a rede é confiável.",answer:"yellow",why:"Pare e avalie o risco. Prefira uma rede confiável ou a conexão móvel e nunca ignore alertas de segurança."},
+{category:"Atualizações",text:"Seu celular mostra uma atualização de segurança disponível nas configurações oficiais. Você verifica se há conexão e bateria suficientes e atualiza.",answer:"green",why:"Atualizações oficiais corrigem falhas e ajudam a manter o dispositivo protegido."},
+{category:"Arquivos",text:"Você recebe por e-mail um arquivo inesperado de uma pessoa que não conhece, com a mensagem 'abra agora'.",answer:"red",why:"Não abra anexos inesperados. Verifique o remetente e, se parecer suspeito, exclua ou reporte a mensagem."},
+{category:"Permissões",text:"Um aplicativo de lanterna pede acesso aos seus contatos, microfone e localização sem explicar por quê.",answer:"yellow",why:"A permissão parece não combinar com a função do aplicativo. Verifique a necessidade e procure outra opção."},
+{category:"Redes sociais",text:"Você vai publicar uma foto de outra pessoa e pede autorização antes de compartilhar.",answer:"green",why:"Pedir consentimento respeita a privacidade e a imagem das outras pessoas."},
+{category:"Códigos de verificação",text:"Alguém que diz ser do suporte pede o código de confirmação que chegou ao seu celular.",answer:"red",why:"Não compartilhe códigos de verificação. Eles podem permitir que outra pessoa acesse sua conta."},
+{category:"Compras on-line",text:"Uma loja desconhecida oferece um produto muito abaixo do preço e só aceita pagamento imediato. Você verifica reputação, dados da loja e condições antes de decidir.",answer:"yellow",why:"Preço muito baixo e pressão para pagar são sinais de alerta. Verifique a loja por fontes independentes antes de comprar."},
+{category:"Computador público",text:"Você usa um computador compartilhado e, ao terminar, sai da conta e confirma que seus dados não ficaram salvos.",answer:"green",why:"Encerrar a sessão e não salvar senhas reduz o risco de acesso indevido."},
+{category:"Boatos",text:"Uma mensagem diz que você precisa encaminhá-la para dez pessoas para evitar o bloqueio da sua conta.",answer:"red",why:"Mensagens com ameaças e pedidos de encaminhamento são suspeitas. Consulte os canais oficiais."},
+{category:"Downloads",text:"Um site oferece um programa pago gratuitamente, mas pede para desativar o antivírus durante a instalação.",answer:"red",why:"Desativar a proteção para instalar um arquivo desconhecido é arriscado. Não prossiga e procure fontes oficiais."},
+{category:"Contato desconhecido",text:"Uma pessoa desconhecida envia uma solicitação de amizade. Você não reconhece o perfil e decide verificar antes de aceitar.",answer:"yellow",why:"Confira o perfil e os contatos em comum, mas lembre que essas informações também podem ser falsas."},
+{category:"Golpe de urgência",text:"Uma mensagem diz que sua conta será bloqueada em cinco minutos e inclui um link para 'regularizar' seus dados.",answer:"red",why:"A pressão para agir rapidamente é um sinal comum de golpe. Acesse o serviço digitando o endereço oficial ou usando o aplicativo oficial."},
+{category:"Uso de IA",text:"Você usa uma ferramenta de inteligência artificial para ajudar em uma tarefa, mas confere as informações antes de utilizá-las.",answer:"green",why:"Ferramentas de IA podem cometer erros. Conferir os dados em fontes confiáveis é uma boa prática."},
+{category:"Dados pessoais",text:"Um formulário on-line pede seu CPF, endereço e dados bancários, mas você não sabe quem o criou nem para que os dados serão usados.",answer:"yellow",why:"Não informe os dados até confirmar a identidade do responsável, a finalidade e a segurança do serviço."},
+{category:"Cyberbullying",text:"Você vê colegas ridicularizando alguém em um grupo. Você não compartilha o conteúdo, apoia a pessoa e procura ajuda de um responsável ou da escola.",answer:"green",why:"Não ampliar a humilhação e procurar apoio ajuda a enfrentar o cyberbullying."},
+{category:"Compras e pagamentos",text:"Você recebe um QR Code de pagamento por mensagem e o nome do destinatário não corresponde à loja. Você interrompe o pagamento e confirma com a loja por um canal oficial.",answer:"green",why:"Conferir o destinatário e o valor antes de autorizar um pagamento é essencial."},
+{category:"E-mail",text:"Você recebe um e-mail com erros de escrita e endereço estranho, pedindo para redefinir sua senha por um link. Você não clica e acessa o serviço pelo endereço oficial.",answer:"green",why:"Evitar o link e acessar o serviço por um canal oficial é uma medida segura."},
+{category:"Bluetooth e arquivos",text:"Uma pessoa desconhecida tenta enviar um arquivo por Bluetooth em um local público. Você não reconhece o remetente e recusa.",answer:"green",why:"Recusar arquivos inesperados evita abrir conteúdo desconhecido."},
+{category:"Compartilhamento",text:"Você quer publicar uma imagem de um documento que mostra seu endereço e número de identificação. Antes de postar, decide não publicar esses dados.",answer:"green",why:"Documentos podem expor informações pessoais. Evite publicar imagens com dados sensíveis."},
+{category:"Perfis falsos",text:"Um perfil com a foto de um familiar pede dinheiro e diz que não pode atender ligação. Você desconfia e tenta confirmar por outro meio.",answer:"green",why:"Perfis podem ser clonados. Confirmar por outro canal ajuda a evitar transferências para golpistas."}
+];
+const setup=document.getElementById('setup'),game=document.getElementById('game'),results=document.getElementById('results');
+let deck=[],round=0,teamNames=[],scores=[],corrects=[],roundLimit=10,answered=0,teamAnswers=[],currentChoices={},locked=false;
+const $=id=>document.getElementById(id);
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+const colorLabels={green:'VERDE — atitude segura',yellow:'AMARELO — pare e verifique',red:'VERMELHO — risco, não prossiga'};
+function startGame(){
+ const names=$('teamNames').value.split(/\n|,/).map(x=>x.trim()).filter(Boolean),unique=[...new Set(names)];
+ if(!unique.length){alert('Cadastre pelo menos uma equipe, digitando um nome por linha.');$('teamNames').focus();return}
+ if(unique.length!==names.length){alert('Há nomes de equipes repetidos. Ajuste a lista antes de começar.');return}
+ teamNames=unique;scores=Array(teamNames.length).fill(0);corrects=Array(teamNames.length).fill(0);answered=0;round=0;teamAnswers=[];roundLimit=Number($('roundCount').value);
+ deck=shuffle([...scenarios]).slice(0,Math.min(roundLimit,scenarios.length));roundLimit=deck.length;
+ setup.classList.add('hidden');results.classList.add('hidden');game.classList.remove('hidden');renderBoard();showScenario();
+}
+function showScenario(){
+ if(round>=roundLimit){finish();return}
+ locked=false;currentChoices={};
+ $('checkBtn').disabled=true;$('nextBtn').disabled=true;$('nextBtn').textContent=round===roundLimit-1?'Ver resultado final':'Próxima situação';
+ $('feedback').className='feedback';$('feedback').innerHTML='';
+ $('roundStat').textContent=(round+1)+'/'+roundLimit;
+ $('scoreStat').textContent=scores.reduce((a,b)=>a+b,0);
+ $('correctStat').textContent=answered;
+ $('categoryLabel').textContent=deck[round].category;
+ $('scenarioText').textContent=deck[round].text;
+ $('progressBar').style.width=(round/roundLimit*100)+'%';
+ $('turnLabel').textContent=teamNames.length+' equipes respondem';
+ $('teamAnswerForms').innerHTML=teamNames.map((name,i)=>`
+   <div class="panel team-answer" data-team="${i}" style="padding:14px;margin:12px 0;border-radius:12px">
+    <strong>${escapeHtml(name)}</strong>
+    <p class="hint" style="margin:4px 0 8px">Escolha uma cor:</p>
+    <div class="traffic" role="group" aria-label="Resposta de ${escapeHtml(name)}" style="margin:8px 0">
+      <button type="button" class="light" data-team="${i}" data-answer="green" aria-pressed="false"><span class="dot"></span><span>🟢 VERDE<br><small>Atitude segura</small></span></button>
+      <button type="button" class="light" data-team="${i}" data-answer="yellow" aria-pressed="false"><span class="dot"></span><span>🟡 AMARELO<br><small>Pare e verifique</small></span></button>
+      <button type="button" class="light" data-team="${i}" data-answer="red" aria-pressed="false"><span class="dot"></span><span>🔴 VERMELHO<br><small>Risco: não prossiga</small></span></button>
+    </div>
+    <div class="hint" id="teamStatus${i}">Resposta ainda não registrada.</div>
+   </div>`).join('');
+ $('teamAnswerForms').querySelectorAll('.light').forEach(btn=>btn.addEventListener('click',()=>{
+   if(locked)return;
+   const ti=Number(btn.dataset.team),answer=btn.dataset.answer;currentChoices[ti]=answer;
+   $('teamAnswerForms').querySelectorAll('.light[data-team="'+ti+'"]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+   $('teamStatus'+ti).textContent='Resposta registrada: '+colorLabels[answer]+'.';
+   $('teamStatus'+ti).style.color='#153e75';
+   $('checkBtn').disabled=Object.keys(currentChoices).length!==teamNames.length;
+ }));
+}
+$('startBtn').addEventListener('click',startGame);
+$('checkBtn').addEventListener('click',()=>{
+ if(locked||Object.keys(currentChoices).length!==teamNames.length)return;
+ locked=true;const s=deck[round],details=[];
+ teamNames.forEach((team,i)=>{
+  const chosen=currentChoices[i],ok=chosen===s.answer;
+  if(ok){scores[i]+=10;corrects[i]++}
+  teamAnswers.push({round:round+1,team,chosen,correct:ok,expected:s.answer});
+  details.push('<li><strong>'+escapeHtml(team)+'</strong>: '+colorLabels[chosen]+' — '+(ok?'✅ Correto (+10 pontos)':'❌ Incorreto (0 ponto)')+'</li>');
+  $('teamStatus'+i).textContent=(ok?'✅ Correto! +10 pontos. ':'❌ Não pontuou. ')+'Resposta escolhida: '+colorLabels[chosen]+'.';
+  $('teamStatus'+i).style.color=ok?'#166534':'#92400e';
+ });
+ $('feedback').className='feedback show '+(teamNames.every((_,i)=>currentChoices[i]===s.answer)?'correct':'wrong');
+ $('feedback').innerHTML='<h3>Correção da rodada</h3><p><strong>Resposta esperada:</strong> '+colorLabels[s.answer]+'.</p><ul>'+details.join('')+'</ul><p class="explanation">'+s.why+'</p><p class="explanation"><strong>Conversem:</strong> Que atitude vocês tomariam numa situação parecida?</p>';
+ $('teamAnswerForms').querySelectorAll('button').forEach(b=>b.disabled=true);
+ $('checkBtn').disabled=true;$('nextBtn').disabled=false;
+ $('correctStat').textContent=answered+1;$('progressBar').style.width=((round+1)/roundLimit*100)+'%';
+ answered++;renderBoard();
+});
+$('nextBtn').addEventListener('click',()=>{if(!locked)return;round++;showScenario()});
+function renderBoard(){
+ const ranking=teamNames.map((name,i)=>({name,score:scores[i],correct:corrects[i]})).sort((a,b)=>b.score-a.score||b.correct-a.correct);
+ $('scoreboard').innerHTML='<ol style="padding-left:24px;margin-bottom:0">'+ranking.map(t=>'<li style="padding:7px 0"><strong>'+escapeHtml(t.name)+'</strong> — '+t.score+' pontos <span class="hint">('+t.correct+' acertos)</span></li>').join('')+'</ol>';
+ $('scoreStat').textContent=scores.reduce((a,b)=>a+b,0);
+}
+function finish(){
+ game.classList.add('hidden');results.classList.remove('hidden');
+ const max=Math.max(...scores),winners=teamNames.filter((n,i)=>scores[i]===max);
+ $('finalScore').textContent=max+' pontos';
+ $('winnerText').innerHTML='<p><strong>'+(winners.length>1?'Empate entre: ':'Equipe vencedora: ')+winners.map(escapeHtml).join(', ')+'</strong></p><p>'+answered+' situações respondidas por todas as equipes.</p>';
+ const ranking=teamNames.map((name,i)=>({name,score:scores[i],correct:corrects[i]})).sort((a,b)=>b.score-a.score||b.correct-a.correct);
+ $('finalBoard').innerHTML='<h3>Placar final</h3><ol style="text-align:left;display:inline-block;padding-left:24px">'+ranking.map(t=>'<li style="padding:5px 0"><strong>'+escapeHtml(t.name)+'</strong> — '+t.score+' pontos <span class="hint">('+t.correct+' acertos)</span></li>').join('')+'</ol><h3>Respostas de todas as equipes por situação</h3><div style="overflow-x:auto"><table style="margin:auto;border-collapse:collapse;text-align:left"><thead><tr><th style="padding:7px;border-bottom:1px solid #ddd">Situação</th><th style="padding:7px;border-bottom:1px solid #ddd">Equipe</th><th style="padding:7px;border-bottom:1px solid #ddd">Resposta</th><th style="padding:7px;border-bottom:1px solid #ddd">Resultado</th></tr></thead><tbody>'+teamAnswers.map(a=>'<tr><td style="padding:7px;border-bottom:1px solid #eee">'+a.round+'</td><td style="padding:7px;border-bottom:1px solid #eee">'+escapeHtml(a.team)+'</td><td style="padding:7px;border-bottom:1px solid #eee">'+(colorLabels[a.chosen]||a.chosen)+'</td><td style="padding:7px;border-bottom:1px solid #eee">'+(a.correct?'Acertou (+10)':'Não pontuou')+'</td></tr>').join('')+'</tbody></table></div>';
+}
+$('restartBtn').addEventListener('click',()=>{results.classList.add('hidden');setup.classList.remove('hidden');game.classList.add('hidden')});
+$('printBtn').addEventListener('click',()=>window.print());
+</script>
+</body>
+</html>
