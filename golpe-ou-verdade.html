@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jogo: É Golpe ou É Verdade?</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap');
+    
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #0b1329;
+      color: #e2e8f0;
+    }
+
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.7);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .progress-bar-bg {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .progress-bar-fill {
+      background: linear-gradient(90deg, #3b82f6 0%, #eab308 100%);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-indigo-500 selection:text-white">
+
+  <!-- TOP HEADER -->
+  <header class="border-b border-slate-800/80 bg-[#0b1329]/90 sticky top-0 z-50 py-4 px-6">
+    <div class="max-w-6xl mx-auto flex flex-wrap justify-between items-center gap-4">
+      
+      <!-- LOGO & TITLE -->
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-blue-600 flex items-center justify-center text-white text-2xl shadow-lg shadow-blue-500/20">
+          <i class="fa-solid fa-shield-halved"></i>
+        </div>
+        <div>
+          <h1 class="text-2xl font-black tracking-tight text-white flex items-center gap-2">
+            É GOLPE OU É VERDADE?
+          </h1>
+          <p class="text-xs text-blue-400 font-bold tracking-wider">
+            EDIÇÃO EDUCAÇÃO DE JOVENS E ADULTOS (EJA)
+          </p>
+        </div>
+      </div>
+
+      <!-- STATUS COUNTERS -->
+      <div id="game-status-bar" class="flex items-center gap-3">
+        <div class="glass-panel px-5 py-2.5 rounded-2xl border border-slate-800 flex items-center gap-6">
+          <div class="text-center">
+            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">RODADA</p>
+            <p id="top-round-display" class="text-xl font-black text-amber-400">1 / 10</p>
+          </div>
+          <div class="h-8 w-px bg-slate-800"></div>
+          <div class="text-center">
+            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">BANCO DE DADOS</p>
+            <p class="text-xl font-black text-emerald-400">30 <span class="text-xs font-semibold text-emerald-500">Cenários</span></p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main class="max-w-5xl mx-auto px-4 py-6 flex-1 flex flex-col justify-center w-full">
+
+    <!-- SETUP SCREEN -->
+    <div id="setup-screen" class="space-y-6 max-w-2xl mx-auto w-full">
+      <div class="text-center space-y-2">
+        <h2 class="text-3xl font-black text-white">Configuração da Partida</h2>
+        <p class="text-slate-400 text-sm">Cadastre as equipes e inicie a atividade do EJA com situações do cotidiano.</p>
+      </div>
+
+      <div class="glass-panel rounded-3xl p-6 space-y-6">
+        <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-users text-blue-400"></i> Equipes Participantes
+          </h3>
+          <span id="team-count-badge" class="text-xs bg-slate-800 text-blue-300 font-bold px-3 py-1 rounded-full border border-slate-700">
+            3 Equipes
+          </span>
+        </div>
+
+        <div id="teams-inputs-container" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- Dynamically populated -->
+        </div>
+
+        <div class="flex gap-3 justify-center">
+          <button onclick="addTeamInput()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-xl border border-slate-700 transition flex items-center gap-2">
+            <i class="fa-solid fa-plus text-emerald-400"></i> Adicionar Equipe
+          </button>
+          <button onclick="removeTeamInput()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-xl border border-slate-700 transition flex items-center gap-2">
+            <i class="fa-solid fa-minus text-rose-400"></i> Remover Equipe
+          </button>
+        </div>
+
+        <button onclick="startGame()" class="w-full py-4 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-lg rounded-2xl shadow-xl shadow-amber-500/10 transition flex items-center justify-center gap-3">
+          <i class="fa-solid fa-play"></i> INICIAR JOGO
+        </button>
+      </div>
+    </div>
+
+    <!-- GAMEPLAY SCREEN -->
+    <div id="game-screen" class="hidden space-y-6">
+      
+      <!-- PROGRESS AND TIMER PANEL -->
+      <div class="glass-panel rounded-3xl p-6 border border-slate-800/80 space-y-5">
+        <!-- Progress Bar Row -->
+        <div class="flex justify-between items-center text-xs font-bold tracking-wider">
+          <span class="text-slate-400 uppercase">PROGRESSO DA PARTIDA</span>
+          <span id="progress-round-text" class="text-amber-400 font-black">RODADA 1 DE 10</span>
+        </div>
+        
+        <div class="w-full h-3 rounded-full progress-bar-bg overflow-hidden p-0.5">
+          <div id="progress-bar-fill" class="h-full rounded-full progress-bar-fill transition-all duration-300" style="width: 10%;"></div>
+        </div>
+
+        <!-- Timer Box -->
+        <div class="bg-[#070d1d] rounded-2xl p-4 border border-slate-800/80 flex items-center justify-between">
+          <div class="flex items-center gap-3 text-amber-400 text-2xl font-black font-mono">
+            <i class="fa-regular fa-clock"></i>
+            <span id="timer-display">02:00</span>
+          </div>
+          
+          <div class="flex items-center gap-2">
+            <button onclick="toggleTimer()" id="timer-btn" class="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-black rounded-xl transition flex items-center gap-2 shadow-lg shadow-amber-500/20">
+              <i class="fa-solid fa-play"></i> Iniciar
+            </button>
+            <button onclick="resetTimer()" class="p-2.5 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white rounded-xl transition border border-slate-700">
+              <i class="fa-solid fa-rotate-right"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SCENARIO CARD -->
+      <div class="glass-panel rounded-3xl p-6 border border-slate-800/80 space-y-6">
+        
+        <!-- Scenario Header -->
+        <div class="flex justify-between items-center border-b border-slate-800/80 pb-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-slate-300 text-lg">
+              <i class="fa-regular fa-envelope"></i>
+            </div>
+            <div>
+              <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">ORIGEM DO MENSAGEM / SITUAÇÃO</p>
+              <h3 id="scenario-title" class="text-base font-bold text-blue-300">Convite Legítimo de Reunião Escolar</h3>
+            </div>
+          </div>
+
+          <span id="scenario-number-badge" class="px-3 py-1 rounded-xl bg-slate-800/80 border border-slate-700 text-xs font-bold text-slate-300">
+            Cenário <strong class="text-white">#22</strong>
+          </span>
+        </div>
+
+        <!-- Scenario Message Box -->
+        <div class="bg-[#070d1d] rounded-2xl p-6 border border-slate-800/80">
+          <p id="scenario-message" class="text-lg text-slate-100 font-medium leading-relaxed italic">
+            -- Carregando pergunta --
+          </p>
+        </div>
+
+        <!-- REVEAL SECTION -->
+        <div id="reveal-section" class="text-center space-y-4">
+          <button id="reveal-btn" onclick="revealAnswer()" class="px-8 py-3.5 bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-sm rounded-xl shadow-lg shadow-blue-600/30 transition flex items-center justify-center gap-2 mx-auto">
+            <i class="fa-solid fa-eye"></i> REVELAR RESPOSTA E EXPLICAÇÃO
+          </button>
+
+          <!-- ANSWER BOX (HIDDEN INITIALLY) -->
+          <div id="answer-box" class="hidden space-y-4 text-left">
+            <div id="answer-badge" class="p-4 rounded-2xl font-black text-xl text-center shadow-lg flex items-center justify-center gap-3 border">
+              <!-- Dynamically populated -->
+            </div>
+
+            <div class="bg-[#070d1d] rounded-2xl p-5 border border-slate-800/80 space-y-2">
+              <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-2">
+                <i class="fa-solid fa-magnifying-glass text-blue-400"></i> Explicação Pedagógica:
+              </h4>
+              <p id="scenario-explanation" class="text-sm text-slate-200 leading-relaxed">
+                --
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SCOREBOARD CONTROLS -->
+      <div class="glass-panel rounded-3xl p-6 border border-slate-800/80 space-y-4">
+        <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+          <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider">
+            Pontuação das Equipes
+          </h3>
+        </div>
+
+        <div id="teams-scoring-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <!-- Team score cards -->
+        </div>
+
+        <div class="pt-4 border-t border-slate-800/80 flex justify-between items-center">
+          <button onclick="prevRound()" id="prev-btn" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold rounded-xl transition disabled:opacity-30 border border-slate-700 flex items-center gap-1.5">
+            <i class="fa-solid fa-chevron-left"></i> Anterior
+          </button>
+
+          <button onclick="nextRound()" id="next-btn" class="px-6 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm rounded-xl transition flex items-center gap-2">
+            Próxima Rodada <i class="fa-solid fa-chevron-right"></i>
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- LEADERBOARD / RESULTS SCREEN -->
+    <div id="results-screen" class="hidden space-y-6 max-w-2xl mx-auto w-full text-center">
+      <div class="space-y-2">
+        <div class="inline-flex p-4 bg-amber-500/10 rounded-3xl border border-amber-500/20 text-amber-400 text-4xl mb-2">
+          🏆
+        </div>
+        <h2 class="text-3xl font-black text-white">Resultado Final</h2>
+        <p class="text-slate-400 text-sm">Parabéns aos alunos e participantes!</p>
+      </div>
+
+      <div id="podium-container" class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end pt-4">
+        <!-- Dynamically rendered -->
+      </div>
+
+      <div class="glass-panel rounded-3xl p-6 border border-slate-800 flex flex-col sm:flex-row gap-3 justify-center">
+        <button onclick="restartGame(true)" class="px-6 py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm rounded-xl transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-shuffle"></i> Nova Partida
+        </button>
+        <button onclick="restartGame(false)" class="px-6 py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm rounded-xl border border-slate-700 transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-sliders"></i> Alterar Equipes
+        </button>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="border-t border-slate-800/80 py-4 text-center text-xs text-slate-500">
+    <p>Desenvolvido por Flávia Nayana • Licenciatura em Computação (UFPI) • Disciplina de Estágio Supervisionado IV • EJA</p>
+  </footer>
+
+  <!-- JAVASCRIPT -->
+  <script>
+    const questionBank = [
+      { id: 1, type: "GOLPE", message: "SMS do Banco: 'Sua conta será bloqueada hoje por falta de atualização cadastral. Atualize agora no link: www.bancofacil-seguro.com/login'", explanation: "Urgência artificial ('hoje') e link falso. Os bancos nunca solicitam atualização cadastral ou senhas por links via SMS." },
+      { id: 2, type: "GOLPE", message: "SMS: 'Sua compra de R$ 1.890 nas Lojas XYZ foi aprovada! Se você não reconhece esta compra, ligue imediatamente para a central 0800-999-0000.'", explanation: "Golpe da Falsa Central de Atendimento. O número 0800 é falso e serve para induzir a vítima a fornecer senhas ou fazer transferências de emergência." },
+      { id: 3, type: "GOLPE", message: "Ligação do 'Gerente do Banco': 'Detectamos uma fraude na sua conta. Para sua segurança, faça uma transferência imediata do seu saldo para a nossa conta de proteção.'", explanation: "Os bancos jamais possuem 'contas de segurança' ou 'contas de proteção' para receber transferências de clientes. Desligue imediatamente." },
+      { id: 4, type: "VERDADE", message: "Mensagem no App do Banco: 'Lembrete de Segurança: O banco nunca solicita sua senha, token ou transferências de teste por telefone ou mensagem.'", explanation: "Comunicado educativo oficial no aplicativo do banco. Não possui links externos de clique rápido e orienta para o uso seguro." },
+      { id: 5, type: "GOLPE", message: "SMS/WhatsApp: 'Chave PIX cadastrada com sucesso na sua conta. Caso não reconheça este cadastro, cancele imediatamente acessando: cancela-pix.com'", explanation: "Mensagem alarmista para gerar pânico e induzir o usuário a clicar em um link malicioso que rouba credenciais bancárias." },
+      { id: 6, type: "VERDADE", message: "SMS do SERASA: 'Alerta Serasa: Foi realizada uma consulta ao seu CPF em 04/10. Se você reconhece essa consulta, desconsidere este aviso.'", explanation: "Notificação informativa de segurança sobre o uso do CPF. Não exige dados, não cobra taxas e não força o clique em links suspeitos." },
+      { id: 7, type: "GOLPE", message: "WhatsApp do 'Gerente': 'Temos um investimento exclusivo com retorno garantido de 15% ao mês. Faça a transferência via PIX diretamente para a chave do consultor.'", explanation: "Promessa irreal de lucro garantido e pedido de transferência bancária para a conta de uma pessoa física." },
+      { id: 8, type: "GOLPE", message: "WhatsApp de número desconhecido: 'Oi mãe/pai, troquei de celular e número. Salva aí. Preciso pagar uma conta urgente de R$ 450, faz um PIX pra mim?'", explanation: "Golpe do Falso Parente. Pedido imediato de dinheiro vindo de um número desconhecido sem confirmação prévia por chamada de voz ou vídeo." },
+      { id: 9, type: "GOLPE", message: "SMS: 'Código de Segurança do WhatsApp: 849-201. Não compartilhe.' Em seguida, uma pessoa liga dizendo que enviou o código por engano e pede confirmação.", explanation: "Golpe do Roubo de WhatsApp. O código serve para clonar a conta em outro celular. Nunca compartilhe códigos recebidos por SMS!" },
+      { id: 10, type: "GOLPE", message: "Instagram/Facebook: 'Estou vendendo meu iPhone 13 novinho por apenas R$ 1.000 porque estou de mudança urgente. Chame no direct e faça o PIX para garantir.'", explanation: "Perfil invadido ou clonado propondo vendas urgentes a preços muito abaixo do mercado para aplicar golpes rápidos por PIX." },
+      { id: 11, type: "GOLPE", message: "WhatsApp do 'Advogado': 'Olá, sou o Dr. Roberto, seu advogado na ação trabalhista. O juiz liberou seu alvará. Pague a taxa de custas judiciais de R$ 350 via PIX para assinar hoje.'", explanation: "Golpe do Falso Advogado. Utilização de nomes e fotos reais para pedir a antecipação de taxas fictícias antes da liberação de indenizações." },
+      { id: 12, type: "VERDADE", message: "WhatsApp do Sobrinho: 'Tio, você pode me atender rapidinho numa chamada de vídeo para tirarmos uma dúvida sobre o almoço de domingo?'", explanation: "Comunicação normal que não envolve pedidos de dinheiro, senhas ou transferências e sugere um canal de verificação direta (vídeo)." },
+      { id: 13, type: "VERDADE", message: "SMS dos Correios: 'Sua encomenda BR987654321 chegou à agência. Acesse o portal oficial correios.gov.br para consultar prazos e detalhes.'", explanation: "Encaminha para o portal oficial com domínio do governo (.gov.br) sem exigir pagamentos por links diretos suspeitos." },
+      { id: 14, type: "GOLPE", message: "E-mail: 'Parabéns! Você ganhou R$ 5.000 no Sorteio de Aniversário! Para liberar seu prêmio, pague a taxa de transferência de R$ 25 via PIX.'", explanation: "Prêmio de sorteio no qual o usuário nunca se inscreveu e a exigência de pagar uma taxa prévia para receber o valor." },
+      { id: 15, type: "GOLPE", message: "Anúncio na Web: 'Incrível! Compre este Cooktop 5 Bocas por apenas R$ 79,90 no Feirão de Estoque! Pagamento exclusivo via PIX no QR Code abaixo.'", explanation: "Preço absurdamente abaixo do mercado e exigência de pagamento exclusivo por PIX, impossibilitando o estorno pelo cartão." },
+      { id: 16, type: "GOLPE", message: "SMS do 'Entregador': 'Sua encomenda não pôde ser entregue devido a endereço incorreto. Pague a taxa de reenvio de R$ 12,50 acessando: rastreamento-expresso.com'", explanation: "Golpe da Falsa Taxa de Entrega. Transportadoras e Correios não cobram taxas de reenvio através de links enviados por SMS." },
+      { id: 17, type: "VERDADE", message: "Mensagem da Farmácia: 'Aproveite as ofertas da semana no nosso folheto! Confira os produtos em promoção no aplicativo oficial ou na loja física.'", explanation: "Divulgação comercial legítima que orienta o consumidor para a loja física ou para o aplicativo oficial já cadastrado." },
+      { id: 18, type: "GOLPE", message: "Ligação ao Chegar de Viagem: 'Seu cartão de crédito foi clonado no aeroporto e precisamos do seu cartão físico para perícia. Um motoboy vai buscá-lo na sua casa.'", explanation: "Golpe do Falso Motoboy. Os bancos nunca enviam funcionários ou entregadores para recolher cartões bancários na residência do cliente." },
+      { id: 19, type: "VERDADE", message: "Comunicado do Posto de Saúde: 'Campanha de Vacinação contra a Gripe a partir de segunda-feira para maiores de 50 anos. Traga documento e cartão SUS.'", explanation: "Aviso de utilidade pública sem pedir senhas, dados bancários, transferências ou códigos de acesso." },
+      { id: 20, type: "GOLPE", message: "Ligação/WhatsApp: 'Sua aposentadoria do INSS tem uma revisão com valor acumulado para receber. Faça o depósito da taxa cartorária de R$ 85 via PIX para liberar.'", explanation: "Golpe da Falsa Revisão do INSS. O INSS e a Justiça jamais cobram taxas por PIX para liberar aposentadorias ou benefícios." },
+      { id: 21, type: "GOLPE", message: "WhatsApp: 'Parabéns! Você foi selecionado para receber a Cesta Básica do Governo. Cadastre seus dados e confirme seu código SMS no link: programa-cesta.online'", explanation: "Falso Auxílio Social. Endereço não oficial (com terminação `.online` em vez de `.gov.br`) e pedido de código SMS para clonagem." },
+      { id: 22, type: "VERDADE", message: "Portal Gov.br: 'Sua declaração do Imposto de Renda foi recebida com sucesso. Acompanhe o processamento no aplicativo Meu Imposto de Renda.'", explanation: "Notificação de confirmação dentro de canal governamental seguro sem exigência de pagamentos através de links externos." },
+      { id: 23, type: "GOLPE", message: "SMS: 'DETRAN: Sua Carteira de Habilitação (CNH) possui um processo de suspensão em andamento. Pague a taxa de regularização de R$ 140 no link: detran-taxas.com'", explanation: "Golpe do Falso DETRAN. Os órgãos de trânsito não enviam cobranças com links diretos para pagamento por SMS." },
+      { id: 24, type: "GOLPE", message: "Anúncio: 'Vaga de Emprego Digitador Home Office. Ganhe R$ 500 por dia trabalhando 1 hora. Compre a apostila de treinamento por R$ 49 para começar.'", explanation: "Promessas de ganhos irreais por esforço mínimo combinadas com a exigência de pagamento de taxa ou compra de material para poder trabalhar." },
+      { id: 25, type: "GOLPE", message: "WhatsApp: 'Olá, sou da Central da Distribuidora de Energia. Identificamos um erro na sua conta e você tem R$ 200 de reembolso. Informe seus dados bancários e PIX.'", explanation: "Falso Reembolso de Conta. As distribuidoras de energia não pedem chaves PIX por mensagem; o acerto é feito como abatimento na fatura seguinte." },
+      { id: 26, type: "VERDADE", message: "SMS da Operadora: 'Sua fatura de celular do mês já está disponível no aplicativo oficial ou pelo site da operadora.'", explanation: "Orientação segura para a utilização dos canais oficiais já conhecidos do cliente." },
+      { id: 27, type: "GOLPE", message: "Ligação do 'Atendente da Maquininha': 'Identificamos que a sua maquininha está desatualizada. Faça uma transação de teste de R$ 500 para atualizar o sistema.'", explanation: "Golpe da Transação de Teste. As empresas de terminais de pagamento nunca solicitam cobranças reais de teste para fazer atualizações." },
+      { id: 28, type: "VERDADE", message: "E-mail do RH da Empresa: 'Lembrete: A reunião de alinhamento mensal da equipe será amanhã às 09h no link da plataforma corporativa habitual.'", explanation: "Comunicação interna de trabalho contextualizada, sem solicitar informações confidenciais ou valores." },
+      { id: 29, type: "GOLPE", message: "E-mail: 'Sua conta de internet está atrasada há 15 dias. Clique no link para baixar o boleto atualizado: cobranca-expressa-segura.com/boleto.pdf'", explanation: "Falso Boleto. O link direciona para um domínio desconhecido e não para o portal oficial da operadora." },
+      { id: 30, type: "GOLPE", message: "SMS: 'Sua chave de acesso ao sistema do banco expira em 2 horas. Atualize suas credenciais agora para não perder o acesso: seguranca-banco-renovacao.com'", explanation: "Contagem regressiva com urgência excessiva e link de domínio não oficial criado para capturar credenciais bancárias." }
+    ];
+
+    let teams = ["Equipe 1", "Equipe 2", "Equipe 3"];
+    let selectedQuestions = [];
+    let currentRoundIndex = 0;
+    let scores = {};
+    let roundScores = [];
+    let timerInterval = null;
+    let timerSeconds = 120;
+    let isTimerRunning = false;
+
+    window.onload = () => {
+      renderTeamInputs();
+    };
+
+    function renderTeamInputs() {
+      const container = document.getElementById("teams-inputs-container");
+      container.innerHTML = "";
+      teams.forEach((team, index) => {
+        const div = document.createElement("div");
+        div.className = "flex items-center gap-2 bg-[#070d1d] p-1.5 pr-3 rounded-xl border border-slate-800";
+        div.innerHTML = `
+          <span class="w-7 h-7 rounded-lg bg-blue-600/20 text-blue-300 font-bold text-xs flex items-center justify-center">
+            ${index + 1}
+          </span>
+          <input type="text" value="${team}" onchange="updateTeamName(${index}, this.value)" 
+            class="flex-1 bg-transparent border-none text-xs text-white focus:outline-none font-semibold"
+            placeholder="Nome da Equipe">
+        `;
+        container.appendChild(div);
+      });
+      document.getElementById("team-count-badge").innerText = `${teams.length} Equipes`;
+    }
+
+    function updateTeamName(index, name) {
+      teams[index] = name.trim() || `Equipe ${index + 1}`;
+    }
+
+    function addTeamInput() {
+      if (teams.length < 6) {
+        teams.push(`Equipe ${teams.length + 1}`);
+        renderTeamInputs();
+      }
+    }
+
+    function removeTeamInput() {
+      if (teams.length > 2) {
+        teams.pop();
+        renderTeamInputs();
+      }
+    }
+
+    function startGame() {
+      selectedQuestions = [...questionBank];
+      scores = {};
+      teams.forEach(t => scores[t] = 0);
+
+      roundScores = Array.from({ length: 10 }, () => {
+        const obj = {};
+        teams.forEach(t => obj[t] = 0);
+        return obj;
+      });
+
+      currentRoundIndex = 0;
+
+      document.getElementById("setup-screen").classList.add("hidden");
+      document.getElementById("results-screen").classList.add("hidden");
+      document.getElementById("game-screen").classList.remove("hidden");
+
+      loadRound(0);
+    }
+
+    function loadRound(index) {
+      currentRoundIndex = index;
+      const q = selectedQuestions[index];
+
+      resetTimer();
+
+      document.getElementById("top-round-display").innerText = `${index + 1} / 10`;
+      document.getElementById("progress-round-text").innerText = `RODADA ${index + 1} DE 10`;
+      document.getElementById("progress-bar-fill").style.width = `${((index + 1) / 10) * 100}%`;
+
+      document.getElementById("scenario-title").innerText = q.title;
+      document.getElementById("scenario-number-badge").innerHTML = `Cenário <strong class="text-white">#${q.id}</strong>`;
+      document.getElementById("scenario-message").innerText = `"${q.message}"`;
+      document.getElementById("scenario-explanation").innerText = q.explanation;
+
+      document.getElementById("reveal-btn").classList.remove("hidden");
+      document.getElementById("answer-box").classList.add("hidden");
+
+      document.getElementById("prev-btn").disabled = index === 0;
+      document.getElementById("next-btn").innerHTML = index === 9 
+        ? `Ver Placar Final <i class="fa-solid fa-trophy ml-1"></i>`
+        : `Próxima Rodada <i class="fa-solid fa-chevron-right ml-1"></i>`;
+
+      renderScoringGrid();
+    }
+
+    function revealAnswer() {
+      const q = selectedQuestions[currentRoundIndex];
+      const isGolpe = q.type === "GOLPE";
+
+      document.getElementById("reveal-btn").classList.add("hidden");
+      
+      const badge = document.getElementById("answer-badge");
+      badge.className = `p-4 rounded-2xl font-black text-xl text-center shadow-lg flex items-center justify-center gap-3 border ${
+        isGolpe ? "bg-rose-500/20 text-rose-300 border-rose-500/40" : "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+      }`;
+      badge.innerHTML = isGolpe 
+        ? `<i class="fa-solid fa-circle-xmark text-2xl text-rose-400"></i> 🔴 A RESPOSTA É: É GOLPE!`
+        : `<i class="fa-solid fa-circle-check text-2xl text-emerald-400"></i> 🟢 A RESPOSTA É: É VERDADE!`;
+
+      document.getElementById("answer-box").classList.remove("hidden");
+    }
+
+    function renderScoringGrid() {
+      const grid = document.getElementById("teams-scoring-grid");
+      grid.innerHTML = "";
+
+      teams.forEach(team => {
+        const currentRoundPoints = roundScores[currentRoundIndex][team] || 0;
+        const totalTeamScore = scores[team] || 0;
+
+        const card = document.createElement("div");
+        card.className = "bg-[#070d1d] rounded-2xl p-3 border border-slate-800 space-y-2 flex flex-col justify-between";
+        card.innerHTML = `
+          <div class="flex justify-between items-center">
+            <div>
+              <h4 class="font-bold text-white text-xs">${team}</h4>
+              <p class="text-[10px] text-slate-400">Total: <strong class="text-amber-400 font-bold">${totalTeamScore} pts</strong></p>
+            </div>
+            <span class="text-xs font-black px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300">
+              ${currentRoundPoints > 0 ? '+' : ''}${currentRoundPoints} pts
+            </span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1 pt-1">
+            <button onclick="setRoundScore('${team}', 10)" class="py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold rounded-lg">
+              +10 Certo
+            </button>
+            <button onclick="setRoundScore('${team}', 5)" class="py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold rounded-lg">
+              +5 Ajuda
+            </button>
+            <button onclick="setRoundScore('${team}', -5)" class="py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[10px] font-bold rounded-lg">
+              -5 Erro
+            </button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function setRoundScore(team, points) {
+      const prevPoints = roundScores[currentRoundIndex][team] || 0;
+      scores[team] -= prevPoints;
+
+      roundScores[currentRoundIndex][team] = points;
+      scores[team] += points;
+
+      renderScoringGrid();
+    }
+
+    function nextRound() {
+      if (currentRoundIndex < 9) {
+        loadRound(currentRoundIndex + 1);
+      } else {
+        finishGame();
+      }
+    }
+
+    function prevRound() {
+      if (currentRoundIndex > 0) {
+        loadRound(currentRoundIndex - 1);
+      }
+    }
+
+    function toggleTimer() {
+      const btn = document.getElementById("timer-btn");
+      if (isTimerRunning) {
+        clearInterval(timerInterval);
+        isTimerRunning = false;
+        btn.innerHTML = `<i class="fa-solid fa-play"></i> Continuar`;
+      } else {
+        isTimerRunning = true;
+        btn.innerHTML = `<i class="fa-solid fa-pause"></i> Pausar`;
+        timerInterval = setInterval(() => {
+          if (timerSeconds > 0) {
+            timerSeconds--;
+            updateTimerDisplay();
+          } else {
+            clearInterval(timerInterval);
+            isTimerRunning = false;
+            btn.innerHTML = `<i class="fa-solid fa-rotate-right"></i> Fim`;
+          }
+        }, 1000);
+      }
+    }
+
+    function resetTimer() {
+      clearInterval(timerInterval);
+      isTimerRunning = false;
+      timerSeconds = 120;
+      updateTimerDisplay();
+      const btn = document.getElementById("timer-btn");
+      if (btn) btn.innerHTML = `<i class="fa-solid fa-play"></i> Iniciar`;
+    }
+
+    function updateTimerDisplay() {
+      const mins = Math.floor(timerSeconds / 60).toString().padStart(2, '0');
+      const secs = (timerSeconds % 60).toString().padStart(2, '0');
+      document.getElementById("timer-display").innerText = `${mins}:${secs}`;
+    }
+
+    function finishGame() {
+      document.getElementById("game-screen").classList.add("hidden");
+      document.getElementById("results-screen").classList.remove("hidden");
+
+      const sortedTeams = [...teams].map(name => ({
+        name,
+        score: scores[name] || 0
+      })).sort((a, b) => b.score - a.score);
+
+      const podiumContainer = document.getElementById("podium-container");
+      podiumContainer.innerHTML = "";
+
+      confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+
+      sortedTeams.forEach((teamObj, index) => {
+        const podCard = document.createElement("div");
+        podCard.className = "glass-panel rounded-2xl p-4 border border-slate-800 text-center space-y-2";
+        podCard.innerHTML = `
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-amber-400">
+            ${index + 1}º LUGAR
+          </span>
+          <h3 class="font-bold text-white text-base">${teamObj.name}</h3>
+          <p class="text-xl font-black text-blue-300">${teamObj.score} <span class="text-xs text-slate-400">pts</span></p>
+        `;
+        podiumContainer.appendChild(podCard);
+      });
+    }
+
+    function restartGame(newQuestions = true) {
+      if (newQuestions) {
+        startGame();
+      } else {
+        document.getElementById("results-screen").classList.add("hidden");
+        document.getElementById("setup-screen").classList.remove("hidden");
+      }
+    }
+  </script>
+</body>
+</html>
